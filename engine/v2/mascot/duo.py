@@ -129,6 +129,80 @@ def person(c,x,y,shirt,pants,hair,expr,arm_up=0.0,arm_side=1,bandage=False,physi
     c.restore()
     c.restore()
 
+def _bone(c,x0,y0,x1,y1,w,col=(0.97,0.94,0.86)):
+    import math
+    for lw,cc in ((w+10,INK),(w,col)):
+        c.move_to(x0,y0); c.line_to(x1,y1); c.set_source_rgb(*cc); c.set_line_width(lw); c.set_line_cap(cairo.LINE_CAP_ROUND); c.stroke()
+    for (bx,by) in ((x0,y0),(x1,y1)):
+        ell(c,bx,by,w*0.75,w*0.75); fill_out(c,col,5)
+
+def background(c):
+    """practice room: wall strip, treatment table left, skeleton on a stand right"""
+    BONE=(0.97,0.94,0.86)
+    # baseboard + wall stripe
+    c.rectangle(0,1330,W,20); c.set_source_rgb(0.72,0.77,0.82); c.fill()
+    c.rectangle(0,880,W,16); c.set_source_rgb(0.86,0.90,0.94); c.fill()
+    # ---- treatment table (left, against wall) ----
+    tx,ty,tw=30,1180,520
+    for lx in (tx+60,tx+tw-60):
+        c.rectangle(lx-12,ty+40,24,190); fill_out(c,(0.62,0.66,0.70),5)
+    c.rectangle(tx+40,ty+200,tw-80,22); fill_out(c,(0.62,0.66,0.70),5)
+    for lx in (tx+60,tx+tw-60):
+        ell(c,lx,ty+240,26,12); fill_out(c,(0.25,0.25,0.3),4)
+    # padded top + headrest with face hole
+    from anim import rrect
+    rrect(c,tx,ty,tw,52,22); fill_out(c,(0.30,0.56,0.62),7)
+    rrect(c,tx-10,ty-6,120,58,22); fill_out(c,(0.27,0.50,0.56),7)
+    ell(c,tx+50,ty+20,22,10); fill_out(c,(0.18,0.35,0.40),4)
+    # paper roll on top
+    rrect(c,tx+150,ty-4,tw-170,16,8); c.set_source_rgb(0.98,0.98,0.97); c.fill()
+    # rolled pillow
+    ell(c,tx+tw-70,ty-22,56,26); fill_out(c,(0.95,0.78,0.35),6)
+    # ---- skeleton on stand (right) ----
+    sx,base=955,1360
+    c.save(); c.translate(sx,base); c.scale(0.86,0.86); c.translate(-sx,-base)
+    c.move_to(sx,base-40); c.line_to(sx,560); c.set_source_rgb(0.55,0.58,0.62); c.set_line_width(14); c.stroke()
+    ell(c,sx,base-20,90,18); fill_out(c,(0.45,0.48,0.52),5)
+    for dx in (-70,0,70):
+        ell(c,sx+dx,base-4,12,8); fill_out(c,(0.25,0.25,0.3),3)
+    # legs
+    for sg in (-1,1):
+        _bone(c,sx+sg*42,1005,sx+sg*50,1150,24)          # femur
+        _bone(c,sx+sg*50,1160,sx+sg*48,1300,20)          # tibia
+        ell(c,sx+sg*50,1155,16,13); fill_out(c,BONE,4)   # kneecap
+        ell(c,sx+sg*60,1315,30,11); fill_out(c,BONE,5)   # foot
+    # pelvis
+    c.move_to(sx-75,935); c.curve_to(sx-80,1010,sx-30,1025,sx,1010); c.curve_to(sx+30,1025,sx+80,1010,sx+75,935)
+    c.curve_to(sx+40,965,sx-40,965,sx-75,935); c.close_path(); fill_out(c,BONE,6)
+    # spine
+    for i in range(9):
+        y=930-i*34; ell(c,sx,y,14,12); fill_out(c,BONE,4)
+    # ribcage
+    for i in range(5):
+        y=660+i*42; r=78-abs(i-1.5)*6
+        c.move_to(sx,y); c.curve_to(sx-r,y-6,sx-r-4,y+30,sx-r+16,y+38)
+        c.move_to(sx,y); c.curve_to(sx+r,y-6,sx+r+4,y+30,sx+r-16,y+38)
+        c.set_source_rgb(*INK); c.set_line_width(17); c.stroke_preserve() if False else None
+        c.set_source_rgb(*INK); c.set_line_width(17); c.stroke()
+        c.move_to(sx,y); c.curve_to(sx-r,y-6,sx-r-4,y+30,sx-r+16,y+38)
+        c.move_to(sx,y); c.curve_to(sx+r,y-6,sx+r+4,y+30,sx+r-16,y+38)
+        c.set_source_rgb(*BONE); c.set_line_width(8); c.stroke()
+    # shoulders / arms
+    _bone(c,sx-95,650,sx+95,650,14)
+    for sg in (-1,1):
+        _bone(c,sx+sg*100,660,sx+sg*118,800,18)
+        _bone(c,sx+sg*118,808,sx+sg*125,935,15)
+        ell(c,sx+sg*126,960,16,22); fill_out(c,BONE,4)
+    # skull
+    ell(c,sx,575,50,56); fill_out(c,BONE,6)
+    rrect(c,sx-30,605,60,40,12); fill_out(c,BONE,5)
+    for ex in (-19,19):
+        ell(c,sx+ex,572,14,16); c.set_source_rgb(*INK); c.fill()
+    c.move_to(sx-5,600); c.line_to(sx,590); c.line_to(sx+5,600); c.set_source_rgb(*INK); c.set_line_width(4); c.stroke()
+    for tx_ in range(-20,25,10):
+        c.move_to(sx+tx_,612); c.line_to(sx+tx_,636); c.stroke()
+    c.restore()
+
 def room(c):
     c.set_source_rgb(0.93,0.95,0.97); c.paint()
     c.rectangle(0,1350,W,570); c.set_source_rgb(0.80,0.84,0.88); c.fill()
@@ -136,6 +210,8 @@ def room(c):
         c.move_to(i,1350); c.line_to(i-200,1920); c.set_source_rgba(0.6,0.65,0.7,0.5); c.set_line_width(3); c.stroke()
     for y in (1450,1580,1740):
         c.move_to(0,y); c.line_to(W,y); c.stroke()
+    if globals().get('BG', True):
+        background(c)
     if not globals().get('POSTER', True):
         return
     px,py=390,300
