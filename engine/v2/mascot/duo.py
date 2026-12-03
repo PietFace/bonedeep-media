@@ -2,15 +2,15 @@ import cairo, math, sys
 sys.path.insert(0,".")
 from draw import ell, fill_out, outline, caption, INK, W, H
 
-def person(c,x,y,shirt,pants,hair,expr,arm_up=0.0,arm_side=1,bandage=False,physio=False,flip=False,mouth=None,blink=False,bob=0.0,squat=0.0,bend=0.0,box=None,legs=None,hand=None,hand2=None):
+def person(c,x,y,shirt,pants,hair,expr,arm_up=0.0,arm_side=1,bandage=False,physio=False,flip=False,mouth=None,blink=False,bob=0.0,squat=0.0,bend=0.0,box=None,legs=None,hand=None,hand2=None,rise=0.0):
     skin=(0.98,0.80,0.64) if not physio else (0.93,0.74,0.58)
     c.save()
     if flip: c.translate(2*x,0); c.scale(-1,1)
-    drop=200*squat
+    drop=200*squat-45*rise
     KNEES={}
     for dx in (-45,45):
         sg=1 if dx>0 else -1
-        hip=(x+dx,y+330+drop); ank=(x+dx,y+700)
+        hip=(x+dx,y+330+drop); ank=(x+dx,y+700-32*rise)
         kn=(x+dx+sg*(90*squat),(hip[1]+ank[1])/2-10*squat)
         if legs and dx in legs:
             m=legs[dx]   # (knee dx, knee dy, ankle dx, ankle dy, hip dy)
@@ -20,7 +20,7 @@ def person(c,x,y,shirt,pants,hair,expr,arm_up=0.0,arm_side=1,bandage=False,physi
         for col,lw in ((INK,26),(pants,16)):
             c.move_to(*hip); c.line_to(*kn); c.line_to(*ank)
             c.set_source_rgb(*col); c.set_line_width(lw); c.set_line_cap(cairo.LINE_CAP_ROUND); c.set_line_join(cairo.LINE_JOIN_ROUND); c.stroke()
-        ell(c,ank[0]+18,ank[1]+12,40,20); fill_out(c,(0.15,0.15,0.18) if not physio else (0.95,0.95,0.97),6)
+        ell(c,ank[0]+18-6*rise,ank[1]+12+26*rise,40-12*rise,20+6*rise); fill_out(c,(0.15,0.15,0.18) if not physio else (0.95,0.95,0.97),6)
     if bandage:
         kx,ky=KNEES[45]
         c.rectangle(kx-24,ky-20,48,40); fill_out(c,(1,1,1),6)
