@@ -136,35 +136,19 @@ def _bone(c,x0,y0,x1,y1,w,col=(0.97,0.94,0.86)):
     for (bx,by) in ((x0,y0),(x1,y1)):
         ell(c,bx,by,w*0.75,w*0.75); fill_out(c,col,5)
 
-def background(c):
-    """practice room: wall strip, treatment table left, skeleton on a stand right"""
-    BONE=(0.97,0.94,0.86)
-    # baseboard + wall stripe
-    c.rectangle(0,1330,W,20); c.set_source_rgb(0.72,0.77,0.82); c.fill()
-    c.rectangle(0,880,W,16); c.set_source_rgb(0.86,0.90,0.94); c.fill()
-    # ---- treatment table (left, against wall) ----
-    tx,ty,tw=30,1180,520
-    for lx in (tx+60,tx+tw-60):
-        c.rectangle(lx-12,ty+40,24,190); fill_out(c,(0.62,0.66,0.70),5)
-    c.rectangle(tx+40,ty+200,tw-80,22); fill_out(c,(0.62,0.66,0.70),5)
-    for lx in (tx+60,tx+tw-60):
-        ell(c,lx,ty+240,26,12); fill_out(c,(0.25,0.25,0.3),4)
-    # padded top + headrest with face hole
+def skeleton(c,sx,base,sc,stand=False,hands=0.0,feet=0.0):
     from anim import rrect
-    rrect(c,tx,ty,tw,52,22); fill_out(c,(0.30,0.56,0.62),7)
-    rrect(c,tx-10,ty-6,120,58,22); fill_out(c,(0.27,0.50,0.56),7)
-    ell(c,tx+50,ty+20,22,10); fill_out(c,(0.18,0.35,0.40),4)
-    # paper roll on top
-    rrect(c,tx+150,ty-4,tw-170,16,8); c.set_source_rgb(0.98,0.98,0.97); c.fill()
-    # rolled pillow
-    ell(c,tx+tw-70,ty-22,56,26); fill_out(c,(0.95,0.78,0.35),6)
-    # ---- skeleton on stand (right) ----
-    sx,base=955,1360
-    c.save(); c.translate(sx,base); c.scale(0.86,0.86); c.translate(-sx,-base)
-    c.move_to(sx,base-40); c.line_to(sx,560); c.set_source_rgb(0.55,0.58,0.62); c.set_line_width(14); c.stroke()
-    ell(c,sx,base-20,90,18); fill_out(c,(0.45,0.48,0.52),5)
-    for dx in (-70,0,70):
+    BONE=(0.97,0.94,0.86)
+    c.save(); c.translate(sx,base); c.scale(sc,sc); c.translate(-sx,-1360)
+    if stand:
+     c.move_to(sx,base-40); c.line_to(sx,560); c.set_source_rgb(0.55,0.58,0.62); c.set_line_width(14); c.stroke()
+     ell(c,sx,base-20,90,18); fill_out(c,(0.45,0.48,0.52),5)
+     for dx in (-70,0,70):
         ell(c,sx+dx,base-4,12,8); fill_out(c,(0.25,0.25,0.3),3)
+    if feet>0:
+        for sg in (-1,1): C_glow(c,sx+sg*60,1315,90,(0.3,1.0,0.6),feet)
+    if hands>0:
+        for sg in (-1,1): C_glow(c,sx+sg*126,960,90,(1.0,0.85,0.3),hands)
     # legs
     for sg in (-1,1):
         _bone(c,sx+sg*42,1005,sx+sg*50,1150,24)          # femur
@@ -202,6 +186,34 @@ def background(c):
     for tx_ in range(-20,25,10):
         c.move_to(sx+tx_,612); c.line_to(sx+tx_,636); c.stroke()
     c.restore()
+
+def C_glow(c,x,y,r,col,a):
+    g=cairo.RadialGradient(x,y,0,x,y,r); g.add_color_stop_rgba(0,col[0],col[1],col[2],0.85*a); g.add_color_stop_rgba(1,col[0],col[1],col[2],0)
+    c.set_source(g); c.arc(x,y,r,0,6.2832); c.fill()
+
+def background(c):
+    """practice room: wall strip, treatment table left, skeleton on a stand right"""
+    BONE=(0.97,0.94,0.86)
+    # baseboard + wall stripe
+    c.rectangle(0,1330,W,20); c.set_source_rgb(0.72,0.77,0.82); c.fill()
+    c.rectangle(0,880,W,16); c.set_source_rgb(0.86,0.90,0.94); c.fill()
+    # ---- treatment table (left, against wall) ----
+    tx,ty,tw=30,1180,520
+    for lx in (tx+60,tx+tw-60):
+        c.rectangle(lx-12,ty+40,24,190); fill_out(c,(0.62,0.66,0.70),5)
+    c.rectangle(tx+40,ty+200,tw-80,22); fill_out(c,(0.62,0.66,0.70),5)
+    for lx in (tx+60,tx+tw-60):
+        ell(c,lx,ty+240,26,12); fill_out(c,(0.25,0.25,0.3),4)
+    # padded top + headrest with face hole
+    from anim import rrect
+    rrect(c,tx,ty,tw,52,22); fill_out(c,(0.30,0.56,0.62),7)
+    rrect(c,tx-10,ty-6,120,58,22); fill_out(c,(0.27,0.50,0.56),7)
+    ell(c,tx+50,ty+20,22,10); fill_out(c,(0.18,0.35,0.40),4)
+    # paper roll on top
+    rrect(c,tx+150,ty-4,tw-170,16,8); c.set_source_rgb(0.98,0.98,0.97); c.fill()
+    # rolled pillow
+    ell(c,tx+tw-70,ty-22,56,26); fill_out(c,(0.95,0.78,0.35),6)
+    skeleton(c,955,1360,0.86,stand=True)
 
 def room(c):
     c.set_source_rgb(0.93,0.95,0.97); c.paint()
