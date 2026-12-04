@@ -123,3 +123,50 @@ class Duo:
         if t < self.TX0 - 0.2:
             caption(ctx, line1, -1, y=420, size=100)
             caption(ctx, line2, hi, y=540, size=110)
+
+
+NLV = {"phy": ("/home/claude/nlvoices/voice-nl-rdh-medium/nl-rdh-medium", 0, 1.0),
+       "pat": ("/home/claude/nlvoices/voice-nl-rdh-medium/nl-rdh-medium", 4, 0.95)}
+
+
+def _piper(text, model, semis, length):
+    import tempfile
+    from scipy.signal import resample_poly
+    tmp = tempfile.mktemp(suffix=".wav")
+    subprocess.run(["python3", "-m", "piper", "-m", model + ".onnx", "-c", model + ".onnx.json", "-f", tmp,
+                    "--length-scale", str(length)], input=text.encode(), check=True, capture_output=True)
+    if semis:
+        r = 2 ** (semis / 12); tmp2 = tmp + "p.wav"
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", tmp, "-af", f"asetrate=22050*{r},atempo={1/r},aresample=22050", tmp2], check=True)
+        tmp = tmp2
+    a, sr = sf.read(tmp)
+    if a.ndim > 1: a = a.mean(1)
+    return resample_poly(a, 24000, sr).astype(np.float32)
+
+
+def make_voice_nl(segs, outdir, lead=0.2):
+    """like make_voice, Dutch via Piper. text may be (spoken, shown)."""
+    sr = 24000; parts = [np.zeros(int(lead * sr), np.float32)]; t = lead; tl = []
+    for sid, who, text, pause, gap in segs:
+        if text is None:
+            tl.append({"id": sid, "who": None, "text": "", "t0": round(t, 3), "t1": round(t + 0.2, 3), "words": []})
+            parts.append(np.zeros(int(gap * sr), np.float32)); t += gap; continue
+        spoken, shown = text if isinstance(text, tuple) else (text, text)
+        model, semis, length = NLV[who]
+        a = _piper(spoken, model, semis, length)
+        nz = np.where(np.abs(a) > 0.01)[0]
+        if len(nz): a = a[max(0, nz[0] - 240): nz[-1] + 480]
+        dur = len(a) / sr; words = shown.split()
+        wts = [len(re.sub(r"[^\w']", "", w)) + 2 + (4 if w[-1] in ",.?!:" else 0) for w in words]
+        tot = sum(wts); acc = 0; wl = []
+        for w, wt in zip(words, wts):
+            wl.append({"w": w, "t0": round(t + dur * acc / tot, 3), "t1": round(t + dur * (acc + wt) / tot, 3)}); acc += wt
+        tl.append({"id": sid, "who": who, "text": shown, "t0": round(t, 3), "t1": round(t + dur, 3), "words": wl})
+        parts += [a, np.zeros(int(pause * sr), np.float32)]; t += dur + pause
+    sf.write(os.path.join(outdir, "vo_raw.wav"), np.concatenate(parts), sr)
+    json.dump({"total": round(t + 0.3, 3), "segs": tl}, open(os.path.join(outdir, "timeline.json"), "w"), indent=1)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", os.path.join(outdir, "vo_raw.wav"), "-af",
+                    "highpass=f=70,acompressor=threshold=-20dB:ratio=3:attack=5:release=90,equalizer=f=3000:t=q:w=1:g=2",
+                    "-ar", "48000", os.path.join(outdir, "vo.wav")], check=True)
+    for s in tl: print(f'{s["id"]:6s} {s["t0"]:6.2f}-{s["t1"]:6.2f} {s["text"]}')
+    print("total", round(t + 0.3, 3))
