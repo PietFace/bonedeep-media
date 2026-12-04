@@ -238,7 +238,7 @@ def content(ctx, t, cx, cy, sc):
         fiber_row(ctx, t, cx, ry, 240, 150, knot, t * 1.2, locked, a2, twc)
         # ATP in the fibre: fewer when knot is tight
         dots(ctx, t, int(14 * (1 - 0.85 * knot)), 21, ATPC, cx, ry, 800, 170, a2 * 0.9, r=8)
-        ref = p(t, wt("phy5", "ruggenmerg"), wt("phy5", "ruggenmerg") + 0.3)
+        ref = p(t, wt("phy5", "ruggenmerg"), wt("phy5", "ruggenmerg") + 0.3) * (1 - p(t, T["phy5"][1] + 0.1, T["phy5"][1] + 0.4))
         cyl0 = p(t, wt("phy5", "houdt"), wt("phy5", "houdt") + 0.3) * (1 - p(t, wt("phy5", "stofjes"), wt("phy5", "stofjes") + 0.3))
         if wt("phy4", "knoop,") <= t < T["phy5"][1] and cyl0 < 0.5 and ref < 0.5:
             A.txt(ctx, "TRIGGERPOINT = KNOOP", cx, cy + 300, 52, RED, a2 * p(t, wt("phy4", "knoop,"), wt("phy4", "knoop,") + 0.3))
