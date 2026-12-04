@@ -107,7 +107,7 @@ class Duo:
         ctx.save(); ctx.translate(fx, ff); ctx.scale(fsc, fsc)
         duo.person(ctx, 0, -712, expr="happy", physio=True, flip=True, arm_up=point,
                    mouth=self.mouth(t, "phy") if talking else 0.0, blink=(((t + 1.4) % 3.3) < 0.12),
-                   bob=4 * math.sin(t * 2 * math.pi * 0.8 + 1), **duo.PHY)
+                   bob=4 * math.sin(t * 2 * math.pi * 0.8 + 1), **getattr(self, "PHYSTYLE", duo.PHY))
         ctx.restore()
 
     def captions(self, ctx, t, k):

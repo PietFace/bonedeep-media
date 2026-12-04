@@ -2,7 +2,7 @@ import cairo, math, sys
 sys.path.insert(0,".")
 from draw import ell, fill_out, outline, caption, INK, W, H
 
-def person(c,x,y,shirt,pants,hair,expr,arm_up=0.0,arm_side=1,bandage=False,physio=False,flip=False,mouth=None,blink=False,bob=0.0,squat=0.0,bend=0.0,box=None,legs=None,hand=None,hand2=None,rise=0.0):
+def person(c,x,y,shirt,pants,hair,expr,arm_up=0.0,arm_side=1,bandage=False,physio=False,flip=False,mouth=None,blink=False,bob=0.0,squat=0.0,bend=0.0,box=None,legs=None,hand=None,hand2=None,rise=0.0,fem=False):
     skin=(0.98,0.80,0.64) if not physio else (0.93,0.74,0.58)
     c.save()
     if flip: c.translate(2*x,0); c.scale(-1,1)
@@ -66,8 +66,29 @@ def person(c,x,y,shirt,pants,hair,expr,arm_up=0.0,arm_side=1,bandage=False,physi
     if physio and arm_up>0.5 and box is None:   # pointing finger
         c.move_to(ax+10,ay-20); c.line_to(ax+40,ay-55); c.set_source_rgb(*INK); c.set_line_width(16); c.stroke()
         c.move_to(ax+10,ay-20); c.line_to(ax+40,ay-55); c.set_source_rgb(*skin); c.set_line_width(8); c.stroke()
+    if fem:   # shoulder-length blond hair hanging behind the face
+        c.move_to(x-150,y-60); c.curve_to(x-185,y+40,x-190,y+130,x-170,y+175)
+        c.curve_to(x-120,y+190,x-60,y+150,x-40,y+90); c.line_to(x+40,y+90)
+        c.curve_to(x+60,y+150,x+120,y+190,x+170,y+175); c.curve_to(x+190,y+130,x+185,y+40,x+150,y-60)
+        c.close_path(); fill_out(c,hair)
     ell(c,x,y-30,150,140); fill_out(c,skin)
-    if physio:   # Frank-ish: sandy hair swept up and back, light stubble
+    if fem:   # side-parted top + sunglasses on the head, no stubble
+        c.move_to(x-150,y-20); c.curve_to(x-170,y-170,x-60,y-225,x+20,y-222)
+        c.curve_to(x+120,y-218,x+168,y-150,x+152,y-10)
+        c.curve_to(x+130,y-90,x+90,y-125,x+40,y-140); c.curve_to(x-30,y-150,x-100,y-120,x-150,y-20)
+        c.close_path(); c.save(); c.set_source_rgb(*hair); c.fill_preserve(); c.clip_preserve()
+        for i in range(6):
+            c.move_to(x+30,y-215); c.curve_to(x-20-i*22,y-190,x-90-i*10,y-120,x-120-i*6,y-40+i*8)
+            c.set_source_rgba(0.72,0.55,0.28,0.55); c.set_line_width(4); c.stroke()
+        c.restore()
+        c.move_to(x-150,y-20); c.curve_to(x-170,y-170,x-60,y-225,x+20,y-222)
+        c.curve_to(x+120,y-218,x+168,y-150,x+152,y-10)
+        c.curve_to(x+130,y-90,x+90,y-125,x+40,y-140); c.curve_to(x-30,y-150,x-100,y-120,x-150,y-20)
+        c.close_path(); outline(c,10)
+        for sx in (-1,1):   # sunglasses pushed up on the head
+            ell(c,x+sx*55,y-178,46,26); c.set_source_rgba(0.35,0.22,0.12,0.92); c.fill_preserve(); outline(c,7)
+        c.move_to(x-12,y-182); c.curve_to(x-4,y-192,x+4,y-192,x+12,y-182); outline(c,7)
+    elif physio:   # Frank-ish: sandy hair swept up and back, light stubble
         c.move_to(x-146,y-40); c.curve_to(x-160,y-150,x-90,y-215,x+10,y-228)
         c.curve_to(x+90,y-236,x+150,y-180,x+150,y-60)
         c.curve_to(x+120,y-120,x+70,y-140,x+20,y-138); c.curve_to(x-40,y-136,x-110,y-110,x-146,y-40)
@@ -113,12 +134,15 @@ def person(c,x,y,shirt,pants,hair,expr,arm_up=0.0,arm_side=1,bandage=False,physi
             else:
                 ell(c,x+sx*60,y-30,24,30); fill_out(c,(1,1,1),7)
                 if physio:
-                    ell(c,x+sx*60+6,y-24,14,17); c.set_source_rgb(0.40,0.58,0.55); c.fill()
+                    ell(c,x+sx*60+6,y-24,14,17); c.set_source_rgb(*((0.42,0.58,0.72) if fem else (0.40,0.58,0.55))); c.fill()
+                if fem:
+                    for k in (-1,0,1):
+                        c.move_to(x+sx*60+k*12+sx*8,y-58); c.line_to(x+sx*60+k*16+sx*12,y-70); outline(c,5)
                 ell(c,x+sx*60+6,y-24,8,10) if physio else ell(c,x+sx*60+6,y-24,11,14); c.set_source_rgb(*INK); c.fill()
         if physio:   # eyebrows
             for sx in (-1,1):
                 c.move_to(x+sx*60-28,y-72); c.curve_to(x+sx*60-10,y-82,x+sx*60+10,y-82,x+sx*60+28,y-74)
-                c.set_source_rgb(0.55,0.40,0.22); c.set_line_width(9); c.stroke()
+                c.set_source_rgb(*((0.62,0.48,0.28) if fem else (0.55,0.40,0.22))); c.set_line_width(7 if fem else 9); c.stroke()
         if mouth is None:
             c.move_to(x-50,y+45); c.curve_to(x-20,y+95,x+20,y+95,x+50,y+45); c.close_path(); fill_out(c,(0.45,0.1,0.12),8)
             c.move_to(x-40,y+52); c.line_to(x+40,y+52); c.set_source_rgb(1,1,1); c.set_line_width(10); c.stroke()
@@ -237,6 +261,7 @@ def room(c):
     c.move_to(px+52,py+315); c.show_text("THE KNEE")
 PAT=dict(shirt=(0.10,0.62,0.72),pants=(0.25,0.3,0.45),hair=(0.55,0.33,0.16))
 PHY=dict(shirt=(0.15,0.20,0.38),pants=(0.15,0.20,0.38),hair=(0.80,0.62,0.36))
+AM=dict(shirt=(0.15,0.20,0.38),pants=(0.15,0.20,0.38),hair=(0.90,0.77,0.50),fem=True)
 if __name__!="__main__":
     frames=[]
 else:
