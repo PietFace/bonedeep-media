@@ -1,6 +1,7 @@
 import sys, math, random
 sys.path.insert(0, "/home/claude/v2/mascot"); sys.path.insert(0, "/home/claude/short")
 from auto import *
+from draw import ell
 duo.POSTER = False
 D = "/home/claude/v2/dn_nl"
 TL0 = C.Timeline(D + "/timeline.json"); T0 = TL0.T
@@ -73,19 +74,119 @@ def dots(ctx, t, n, seed, col, cx, cy, w, h, a, r=9, drift=(0, 0)):
         ctx.set_source(g); ctx.arc(x, y, r * 1.8, 0, 2 * math.pi); ctx.fill()
 
 
+SKIN = (0.96, 0.80, 0.68)
+
+
+def arm(ctx, x, y, s, th, c):
+    """side view: shoulder at (x,y), humerus down, forearm flexes forward (to the right) by th degrees"""
+    ctx.save(); ctx.translate(x, y); ctx.scale(s, s)
+    E = (0, 330); a = math.radians(th)
+    d = (math.sin(a), math.cos(a)); Hn = (E[0] + 300 * d[0], E[1] + 300 * d[1])
+    for (p0, p1, w) in (((0, -10), E, 150), (E, Hn, 118)):        # skin
+        ctx.move_to(*p0); ctx.line_to(*p1); A.rgba(ctx, SKIN, 0.22); ctx.set_line_width(w); ctx.set_line_cap(cairo.LINE_CAP_ROUND); ctx.stroke()
+    for (p0, p1, w) in (((-5, 0), (0, E[1] - 10), 34), ((E[0] + 8 * d[0], E[1] + 8 * d[1]), (E[0] + 280 * d[0], E[1] + 280 * d[1]), 26)):
+        for lw, col in ((w + 8, (0.35, 0.3, 0.25)), (w, BONE)):
+            ctx.move_to(*p0); ctx.line_to(*p1); A.rgba(ctx, col); ctx.set_line_width(lw); ctx.stroke()
+    ctx.arc(E[0], E[1], 26, 0, 2 * math.pi); A.rgba(ctx, BONE); ctx.fill_preserve(); A.rgba(ctx, (0.35, 0.3, 0.25)); ctx.set_line_width(4); ctx.stroke()
+    ctx.arc(Hn[0], Hn[1], 46, 0, 2 * math.pi); A.rgba(ctx, SKIN, 0.9); ctx.fill_preserve(); A.rgba(ctx, INK); ctx.set_line_width(5); ctx.stroke()
+    # biceps: origin near shoulder, insertion on forearm just below the elbow
+    O = (22, 30); I = (E[0] + 60 * d[0] + 18 * d[1], E[1] + 60 * d[1] - 18 * d[0])
+    P = (95 + 55 * c, 170 + 10 * c)
+    pts_l, pts_r = [], []
+    N = 24
+    for i in range(N + 1):
+        u = i / N
+        bx = (1 - u) ** 2 * O[0] + 2 * (1 - u) * u * P[0] + u * u * I[0]
+        by = (1 - u) ** 2 * O[1] + 2 * (1 - u) * u * P[1] + u * u * I[1]
+        tx = 2 * (1 - u) * (P[0] - O[0]) + 2 * u * (I[0] - P[0]); ty = 2 * (1 - u) * (P[1] - O[1]) + 2 * u * (I[1] - P[1])
+        L = math.hypot(tx, ty) or 1; nx, ny = -ty / L, tx / L
+        core = max(0.0, math.sin(math.pi * min(1, max(0, (u - 0.12) / 0.72))))
+        w = 7 + core ** 0.8 * (34 + 26 * c)
+        pts_l.append((bx + nx * w, by + ny * w)); pts_r.append((bx - nx * w, by - ny * w))
+    ctx.move_to(*pts_l[0])
+    for q in pts_l[1:]: ctx.line_to(*q)
+    for q in reversed(pts_r): ctx.line_to(*q)
+    ctx.close_path()
+    g = cairo.LinearGradient(0, 0, 160, 0); g.add_color_stop_rgb(0, 0.62, 0.12, 0.14); g.add_color_stop_rgb(1, 0.9, 0.3, 0.3)
+    ctx.set_source(g); ctx.fill_preserve(); A.rgba(ctx, (0.35, 0.05, 0.08)); ctx.set_line_width(4); ctx.stroke()
+    for k in range(1, 4):   # fibre direction lines
+        ctx.move_to(*pts_l[4]); 
+        for i in range(5, N - 3): 
+            q = (pts_l[i][0] * (1 - k / 4) + pts_r[i][0] * k / 4, pts_l[i][1] * (1 - k / 4) + pts_r[i][1] * k / 4); ctx.line_to(*q)
+        A.rgba(ctx, (1, 0.6, 0.6), 0.35); ctx.set_line_width(3); ctx.stroke()
+    ctx.restore()
+
+
+def bundles(ctx, cx, cy, c, a):
+    """muscle chunk: long red cylinder with an end face full of bundles"""
+    L = 640 * (1 - 0.12 * c); Hh = 260 * (1 + 0.1 * c)
+    ctx.save(); ctx.push_group()
+    rrect(ctx, cx - L / 2, cy - Hh / 2, L, Hh, Hh / 2); g = cairo.LinearGradient(0, cy - Hh / 2, 0, cy + Hh / 2)
+    g.add_color_stop_rgb(0, 0.85, 0.3, 0.3); g.add_color_stop_rgb(1, 0.55, 0.1, 0.12); ctx.set_source(g); ctx.fill()
+    for k in range(1, 7):
+        y = cy - Hh / 2 + Hh * k / 7
+        ctx.move_to(cx - L / 2 + 120, y); ctx.line_to(cx + L / 2 - 40, y); A.rgba(ctx, (1, 0.7, 0.7), 0.3); ctx.set_line_width(3); ctx.stroke()
+    ex = cx - L / 2 + Hh / 2
+    ell(ctx, ex, cy, Hh * 0.32, Hh / 2); A.rgba(ctx, (0.95, 0.85, 0.8)); ctx.fill()
+    R = random.Random(5)
+    for i in range(16):
+        ang = R.uniform(0, 6.28); rr = R.uniform(0, 0.8)
+        bx, by = ex + math.cos(ang) * rr * Hh * 0.24, cy + math.sin(ang) * rr * Hh * 0.38
+        ell(ctx, bx, by, Hh * 0.07, Hh * 0.1); A.rgba(ctx, (0.8, 0.25, 0.28)); ctx.fill()
+    ctx.pop_group_to_source(); ctx.paint_with_alpha(a); ctx.restore()
+
+
+def fibre(ctx, cx, cy, c, a):
+    """one muscle fibre with stripes (sarcomeres) that move closer together when contracting"""
+    L = 760; Hh = 170; sp = 70 * (1 - 0.3 * c)
+    ctx.save(); ctx.push_group()
+    rrect(ctx, cx - L / 2, cy - Hh / 2, L, Hh, Hh / 2); ctx.clip_preserve()
+    A.rgba(ctx, (0.88, 0.45, 0.45)); ctx.fill()
+    n = int(L / sp) + 2
+    for i in range(-n, n):
+        x = cx + i * sp
+        ctx.rectangle(x - sp * 0.22, cy - Hh / 2, sp * 0.44, Hh); A.rgba(ctx, (0.55, 0.12, 0.16), 0.9); ctx.fill()
+        ctx.move_to(x + sp / 2, cy - Hh / 2); ctx.line_to(x + sp / 2, cy + Hh / 2); A.rgba(ctx, (1, 0.85, 0.85), 0.8); ctx.set_line_width(3); ctx.stroke()
+    ctx.reset_clip()
+    rrect(ctx, cx - L / 2, cy - Hh / 2, L, Hh, Hh / 2); A.rgba(ctx, (0.35, 0.05, 0.08)); ctx.set_line_width(5); ctx.stroke()
+    ctx.pop_group_to_source(); ctx.paint_with_alpha(a); ctx.restore()
+
+
 def content(ctx, t, cx, cy, sc):
-    # --- phase 1+2: one big sarcomere, cycling, then ATP release
-    a1 = 1 - p(t, T["phy4"][0] - 0.2, T["phy4"][0] + 0.3)
-    if a1 > 0:
-        cyc = 0.5 - 0.5 * math.cos((t - T["phy2"][0]) * 2 * math.pi / 2.2)
-        sarcomere(ctx, cx, cy + 30, 760, 260, cyc, t * 1.6, alpha=a1)
-        lab = p(t, wt("phy2", "myosine."), wt("phy2", "myosine.") + 0.3)
-        A.txt(ctx, "HAAKJES TREKKEN AAN TOUWTJES", cx, cy - 260, 50, WHITE, a1 * p(t, wt("phy2", "haakjes"), wt("phy2", "haakjes") + 0.3))
-        A.txt(ctx, "MYOSINE = haakjes", cx + 150, cy + 230, 42, MYO, a1 * lab)
-        A.txt(ctx, "ACTINE = touwtjes", cx - 200, cy + 290, 42, ACT, a1 * p(t, wt("phy2", "actine."), wt("phy2", "actine.") + 0.3))
+    # --- zoom chain: arm -> bundles -> fibre -> sarcomere (all contract together)
+    cyc = 0.5 - 0.5 * math.cos((t - T["phy1"][0]) * 2 * math.pi / 2.4)
+    t_b, t_f, t_s = wt("phy2b", "bundeltjes."), wt("phy2b", "spiervezels,"), wt("phy2", "motortje.")
+    end1 = 1 - p(t, T["phy4"][0] - 0.2, T["phy4"][0] + 0.3)
+    s_arm = 1 - p(t, t_b - 0.4, t_b)
+    s_bun = p(t, t_b - 0.4, t_b) * (1 - p(t, t_f - 0.3, t_f))
+    s_fib = p(t, t_f - 0.3, t_f) * (1 - p(t, t_s - 0.3, t_s))
+    s_sar = p(t, t_s - 0.3, t_s) * end1
+    if s_arm > 0:
+        z = 1 + 1.6 * eio(p(t, t_b - 1.0, t_b))
+        ctx.save(); ctx.translate(cx, cy); ctx.scale(z, z); ctx.translate(-cx, -cy)
+        ctx.push_group(); arm(ctx, cx - 210, cy - 310, 1.3, 35 + 95 * cyc, cyc); ctx.pop_group_to_source(); ctx.paint_with_alpha(s_arm); ctx.restore()
+        A.txt(ctx, "BICEPS", cx + 250, cy - 120, 64, RED, s_arm * p(t, wt("phy2a", "biceps."), wt("phy2a", "biceps.") + 0.3))
+        A.txt(ctx, "korter + dikker", cx + 250, cy - 50, 40, WHITE, s_arm * p(t, wt("phy2a", "korter"), wt("phy2a", "korter") + 0.3))
+    if s_bun > 0:
+        bundles(ctx, cx, cy + 30, cyc, s_bun)
+        A.txt(ctx, "BUNDELTJES", cx, cy - 250, 64, WHITE, s_bun)
+    if s_fib > 0:
+        fibre(ctx, cx, cy + 30, cyc, s_fib)
+        A.txt(ctx, "SPIERVEZEL", cx, cy - 250, 64, WHITE, s_fib)
+        A.txt(ctx, "met streepjes", cx, cy + 200, 44, YEL, s_fib * p(t, wt("phy2b", "streepjes."), wt("phy2b", "streepjes.") + 0.3))
+    if s_sar > 0:
+        sarcomere(ctx, cx, cy + 50, 700, 240, cyc, t * 1.6, alpha=s_sar)
+        A.txt(ctx, "1 STREEPJE = 1 MOTORTJE", cx + 40, cy - 260, 44, WHITE, s_sar * (1 - p(t, wt("phy2", "haakjes"), wt("phy2", "haakjes") + 0.3)))
+        A.txt(ctx, "HAAKJES TREKKEN AAN TOUWTJES", cx + 40, cy - 260, 44, WHITE, s_sar * p(t, wt("phy2", "haakjes"), wt("phy2", "haakjes") + 0.3) * (1 - p(t, T["phy3"][0], T["phy3"][0] + 0.3)))
+        A.txt(ctx, "MYOSINE = haakjes", cx + 170, cy + 240, 42, MYO, s_sar * p(t, wt("phy2", "myosine."), wt("phy2", "myosine.") + 0.3))
+        A.txt(ctx, "ACTINE = touwtjes", cx - 190, cy + 300, 42, ACT, s_sar * p(t, wt("phy2", "actine."), wt("phy2", "actine.") + 0.3))
+        # small arm inset, moving in sync
+        ctx.save(); ctx.translate(cx - 420, cy - 340); ctx.scale(0.24, 0.24)
+        ctx.push_group(); arm(ctx, 0, 0, 1.0, 35 + 95 * cyc, cyc); ctx.pop_group_to_source(); ctx.paint_with_alpha(s_sar * (1 - p(t, T["phy3"][0], T["phy3"][0] + 0.3)))
+        ctx.restore()
         atp = p(t, wt("phy3", "energie"), wt("phy3", "energie") + 0.5)
-        dots(ctx, t, 16, 3, ATPC, cx, cy + 30, 700, 260, a1 * atp, r=10)
-        if atp > 0: A.txt(ctx, "ATP = ENERGIE OM LOS TE LATEN", cx, cy - 190, 44, ATPC, a1 * p(t, wt("phy3", "ATP."), wt("phy3", "ATP.") + 0.3))
+        dots(ctx, t, 16, 3, ATPC, cx, cy + 50, 660, 240, s_sar * atp, r=10)
+        if atp > 0: A.txt(ctx, "ATP = ENERGIE OM LOS TE LATEN", cx, cy - 200, 44, ATPC, s_sar * p(t, wt("phy3", "ATP."), wt("phy3", "ATP.") + 0.3))
     # --- phase 3-7: fiber row with trigger point
     a2 = p(t, T["phy4"][0] - 0.1, T["phy4"][0] + 0.4)
     if a2 > 0:
