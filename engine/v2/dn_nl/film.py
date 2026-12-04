@@ -152,11 +152,35 @@ def fibre(ctx, cx, cy, c, a):
     ctx.pop_group_to_source(); ctx.paint_with_alpha(a); ctx.restore()
 
 
+
+def desk_scene(ctx, t, cx, cy):
+    a = p(t, T["phy3b"][0], T["phy3b"][0] + 0.4) * (1 - p(t, T["phy3c"][0] - 0.2, T["phy3c"][0] + 0.2))
+    if a <= 0: return
+    ctx.save(); ctx.push_group()
+    # desk + laptop
+    rrect(ctx, cx - 60, cy + 60, 420, 26, 8); A.rgba(ctx, (0.6, 0.45, 0.3)); ctx.fill()
+    ctx.rectangle(cx + 300, cy + 86, 18, 230); ctx.rectangle(cx - 40, cy + 86, 18, 230); A.rgba(ctx, (0.45, 0.33, 0.22)); ctx.fill()
+    rrect(ctx, cx + 120, cy - 120, 220, 150, 10); A.rgba(ctx, (0.2, 0.22, 0.28)); ctx.fill_preserve(); A.rgba(ctx, (0.7, 0.75, 0.8)); ctx.set_line_width(5); ctx.stroke()
+    rrect(ctx, cx + 135, cy - 105, 190, 120, 6); A.rgba(ctx, (0.45, 0.7, 0.95), 0.8); ctx.fill()
+    # seated patient
+    ctx.save(); ctx.translate(cx - 180, cy + 330); ctx.scale(0.62, 0.62)
+    duo.person(ctx, 0, -712, expr="worried", squat=0.75, hand=(260, -470), hand2=(120, -470), blink=False, **duo.PAT)
+    tl = ctx.user_to_device(-115, -525); tr = ctx.user_to_device(115, -525)
+    ctx.restore()
+    ctx.pop_group_to_source(); ctx.paint_with_alpha(a); ctx.restore()
+    g = p(t, wt("phy3b", "schouders"), wt("phy3b", "schouders") + 0.4)
+    for q in (tl, tr):
+        C.glow_blob(ctx, q[0], q[1], 55, RED, a * g * (0.6 + 0.4 * math.sin(t * 6)))
+    A.txt(ctx, "UREN SCHOUDERS OPTREKKEN", cx, cy - 250, 48, WHITE, a * g)
+    hrs = (t - T["phy3b"][0]) * 1.6
+    A.txt(ctx, f"{9 + int(hrs) % 9}:{int((hrs % 1) * 60):02d}", cx + 230, cy - 30, 54, WHITE, a)
+
+
 def content(ctx, t, cx, cy, sc):
     # --- zoom chain: arm -> bundles -> fibre -> sarcomere (all contract together)
     cyc = 0.5 - 0.5 * math.cos((t - T["phy1"][0]) * 2 * math.pi / 2.4)
     t_b, t_f, t_s = wt("phy2b", "bundeltjes."), wt("phy2b", "spiervezels,"), wt("phy2", "motortje.")
-    end1 = 1 - p(t, T["phy4"][0] - 0.2, T["phy4"][0] + 0.3)
+    end1 = 1 - p(t, T["phy3b"][0] - 0.2, T["phy3b"][0] + 0.3)
     s_arm = 1 - p(t, t_b - 0.4, t_b)
     s_bun = p(t, t_b - 0.4, t_b) * (1 - p(t, t_f - 0.3, t_f))
     s_fib = p(t, t_f - 0.3, t_f) * (1 - p(t, t_s - 0.3, t_s))
@@ -188,10 +212,12 @@ def content(ctx, t, cx, cy, sc):
         dots(ctx, t, 16, 3, ATPC, cx, cy + 50, 660, 240, s_sar * atp, r=10)
         if atp > 0: A.txt(ctx, "ATP = ENERGIE OM LOS TE LATEN", cx, cy - 200, 44, ATPC, s_sar * p(t, wt("phy3", "ATP."), wt("phy3", "ATP.") + 0.3))
     # --- phase 3-7: fiber row with trigger point
-    a2 = p(t, T["phy4"][0] - 0.1, T["phy4"][0] + 0.4)
+    desk_scene(ctx, t, cx, cy)
+    a2 = p(t, T["phy3c"][0] - 0.1, T["phy3c"][0] + 0.4)
     if a2 > 0:
-        knot = p(t, wt("phy4", "vast"), wt("phy4", "vast") + 0.8) * (1 - eio(p(t, TREL + 0.3, TREL + 2.0)))
-        locked = 1.0 if (wt("phy4", "vast") <= t < wt("phy9", "los,")) else 0.0
+        TK = wt("phy3c", "trekken!")
+        knot = max(0.55 * p(t, TK - 0.6, TK + 0.4), p(t, wt("phy4", "knoop,"), wt("phy4", "knoop,") + 1.0)) * (1 - eio(p(t, TREL + 0.3, TREL + 2.0)))
+        locked = 1.0 if (TK <= t < wt("phy9", "los,")) else 0.0
         tw = math.exp(-(t - TTW) * 6) * math.sin((t - TTW) * 60) if TTW <= t < TTW + 0.8 else 0
         # twitch: the whole bundle shortens at once (fast at 'raak', slow-motion at 'schok')
         twc = 0.0
@@ -212,16 +238,38 @@ def content(ctx, t, cx, cy, sc):
         fiber_row(ctx, t, cx, ry, 240, 150, knot, t * 1.2, locked, a2, twc)
         # ATP in the fibre: fewer when knot is tight
         dots(ctx, t, int(14 * (1 - 0.85 * knot)), 21, ATPC, cx, ry, 800, 170, a2 * 0.9, r=8)
+        ref = p(t, wt("phy5", "ruggenmerg"), wt("phy5", "ruggenmerg") + 0.3)
         cyl0 = p(t, wt("phy5", "houdt"), wt("phy5", "houdt") + 0.3) * (1 - p(t, wt("phy5", "stofjes"), wt("phy5", "stofjes") + 0.3))
-        if wt("phy4", "vast") <= t < T["phy5"][1] and cyl0 < 0.5:
-            A.txt(ctx, "TRIGGERPOINT = KNOOP", cx, cy + 300, 52, RED, a2 * p(t, wt("phy4", "vast"), wt("phy4", "vast") + 0.3))
+        if wt("phy4", "knoop,") <= t < T["phy5"][1] and cyl0 < 0.5 and ref < 0.5:
+            A.txt(ctx, "TRIGGERPOINT = KNOOP", cx, cy + 300, 52, RED, a2 * p(t, wt("phy4", "knoop,"), wt("phy4", "knoop,") + 0.3))
+        # motor end plate releasing acetylcholine
+        ep = p(t, wt("phy3c", "eindplaatje"), wt("phy3c", "eindplaatje") + 0.4) * (1 - p(t, wt("phy4", "bloedvaatjes"), wt("phy4", "bloedvaatjes") + 0.5))
+        if ep > 0:
+            ex_, ey_ = cx - 20, ry - 105
+            ctx.move_to(cx - 440, cy - 60); ctx.curve_to(cx - 250, cy - 60, ex_ - 80, ey_ - 40, ex_, ey_)
+            A.rgba(ctx, YEL, ep); ctx.set_line_width(10); ctx.stroke()
+            ell(ctx, ex_, ey_, 46, 20); A.rgba(ctx, YEL, ep); ctx.fill()
+            A.txt(ctx, "ZENUW-EINDPLAATJE", cx - 260, cy - 85, 34, YEL, ep)
+            ach = p(t, wt("phy3c", "te"), wt("phy3c", "te") + 0.6)
+            R = random.Random(11)
+            for i in range(26):
+                ph = R.uniform(0, 1); xo = R.uniform(-90, 90)
+                u = ((t * 0.9 + ph) % 1.0)
+                x, y = ex_ + xo * u, ey_ + 20 + 90 * u
+                ctx.arc(x, y, 11, 0, 2 * math.pi); A.rgba(ctx, (0.4, 1.0, 0.6), ep * ach * (1 - 0.7 * u)); ctx.fill()
+            A.txt(ctx, "ACETYLCHOLINE = 'TREKKEN!'", cx, cy + 300, 44, (0.4, 1.0, 0.6), ep * ach * (1 - p(t, T["phy4"][0], T["phy4"][0] + 0.3)))
         # pain substances + nerve ending
         pain = p(t, wt("phy5", "stofjes"), wt("phy5", "stofjes") + 0.8) * (1 - p(t, wt("phy9", "pijnstofjes"), wt("phy9", "pijnstofjes") + 1.2))
         dots(ctx, t, 18, 33, PAINC, cx, ry + 40, 360, 220, a2 * pain, r=11)
         if pain > 0:
             ctx.move_to(cx + 440, cy + 330); ctx.curve_to(cx + 300, cy + 300, cx + 250, cy + 220, cx + 150, cy + 200)
             A.rgba(ctx, YEL, a2 * pain * (0.5 + 0.5 * math.sin(t * 10))); ctx.set_line_width(9); ctx.stroke()
-            A.txt(ctx, "PIJN", cx + 380, cy + 280, 50, YEL, a2 * pain)
+            A.txt(ctx, "PIJN", cx + 380, cy + 280, 50, YEL, a2 * pain * (1 - ref))
+            if ref > 0:
+                u = ((t - wt("phy5", "ruggenmerg")) * 0.8) % 1.0
+                x = cx + 150 + (290) * u; y = cy + 200 + 130 * u ** 1.5
+                C.glow_blob(ctx, x, y, 50, YEL, a2 * pain * ref)
+                A.txt(ctx, "VIA RUGGENMERG: OOK VERDEROP PIJN", cx - 60, cy + 310, 36, YEL, a2 * pain * ref)
         # cycle label
         cyl = cyl0
         if cyl > 0:
@@ -287,6 +335,7 @@ def render(t):
         caption(ctx, ["DRY", "NEEDLING:"], 0, y=410, size=120)
         caption(ctx, ["WAT", "GEBEURT", "ER", "IN"], 1, y=535, size=92)
         caption(ctx, ["JE", "SPIER?"], 1, y=640, size=110)
+    C.stamp(ctx, t, wt("phy3c", "trekken!"), "TREKKEN!", T["phy3c"][1] + 0.3, y=400, col=YEL)
     C.stamp(ctx, t, wt("phy4", "vast"), "VAST!", wt("phy4", "drukt"), y=400, col=RED)
     C.stamp(ctx, t, TTW, "RAAK!", TTW + 1.0, y=400, col=YEL)
     C.stamp(ctx, t, wt("phy9", "los,"), "LOS", T["phy9"][1] + 0.2, y=400, col=GREEN)
