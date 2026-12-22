@@ -2,7 +2,7 @@ import cairo, math, sys
 sys.path.insert(0,".")
 from draw import ell, fill_out, outline, caption, INK, W, H
 
-def person(c,x,y,shirt,pants,hair,expr,arm_up=0.0,arm_side=1,bandage=False,physio=False,flip=False,mouth=None,blink=False,bob=0.0,squat=0.0,bend=0.0,box=None,legs=None,hand=None,hand2=None,rise=0.0,fem=False):
+def person(c,x,y,shirt,pants,hair,expr,arm_up=0.0,arm_side=1,bandage=False,physio=False,flip=False,mouth=None,blink=False,bob=0.0,squat=0.0,bend=0.0,box=None,legs=None,hand=None,hand2=None,rise=0.0,fem=False,headtilt=0.0):
     skin=(0.98,0.80,0.64) if not physio else (0.93,0.74,0.58)
     c.save()
     if flip: c.translate(2*x,0); c.scale(-1,1)
@@ -66,6 +66,7 @@ def person(c,x,y,shirt,pants,hair,expr,arm_up=0.0,arm_side=1,bandage=False,physi
     if physio and arm_up>0.5 and box is None:   # pointing finger
         c.move_to(ax+10,ay-20); c.line_to(ax+40,ay-55); c.set_source_rgb(*INK); c.set_line_width(16); c.stroke()
         c.move_to(ax+10,ay-20); c.line_to(ax+40,ay-55); c.set_source_rgb(*skin); c.set_line_width(8); c.stroke()
+    if headtilt: c.translate(x,y+100); c.rotate(headtilt); c.translate(-x,-y-100)
     if fem:   # shoulder-length blond hair hanging behind the face
         c.move_to(x-150,y-60); c.curve_to(x-185,y+40,x-190,y+130,x-170,y+175)
         c.curve_to(x-120,y+190,x-60,y+150,x-40,y+90); c.line_to(x+40,y+90)

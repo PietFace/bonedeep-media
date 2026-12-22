@@ -14,7 +14,7 @@ from anim import rrect
 VOICES = {"pat": ("am_michael", "en-us", 1.08), "phy": ("bm_george", "en-gb", 1.08)}
 
 
-def make_voice(segs, outdir, lead=0.2):
+def make_voice(segs, outdir, lead=0.12):
     from kokoro_onnx import Kokoro
     k = Kokoro("/home/claude/tts/kokoro-v1.0.int8.onnx", "/home/claude/tts/voices-v1.0.bin")
     sr = 24000; parts = [np.zeros(int(lead * sr), np.float32)]; t = lead; tl = []
@@ -112,8 +112,7 @@ class Duo:
 
     def captions(self, ctx, t, k):
         cy = 1180 if 0.5 < k else 1520
-        for s in self.TL.segs:
-            if not s["words"] or not (s["t0"] - 0.05 <= t <= s["t1"] + 0.25): continue
+        for s in [q for q in self.TL.segs if q["words"] and q["t0"] - 0.05 <= t <= q["t1"] + 0.25][-1:]:
             ws = s["words"]
             wi = max([i for i, w_ in enumerate(ws) if w_["t0"] <= t] or [0])
             chunk = ws[(wi // 4) * 4:(wi // 4) * 4 + 4]
