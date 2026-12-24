@@ -107,7 +107,7 @@ def rleg(t,k,st=0.,tap=0.):
     H_,K,A,f,a=legsit(k); L=[sk(H_,K,A,f,ghost=1,em=.10)]+legbones(H_,K,A,f); o=v(0,1,0); u=v(math.cos(a),math.sin(a),0); pk=K+v(.045*math.cos(a*.5)+.004,.030+.02*math.sin(a),0); tt=K+.075*v(math.sin(a),-math.cos(a),0)+u*.030
     L.append(muscle([H_+v(.02,.045,0),v(-.28,.080,0),v(-.14,.075,0),v(-.04,.062,0),pk],.040+.008*k,(1.,.12,.08),peak=.42,tend=.25,em=.15+.6*k)); L.append(G([cap(pk,(pk+tt)/2-u*.010*tap,.0125,.0120,TEN),cap((pk+tt)/2-u*.010*tap,tt,.0120,.0125,TEN)],gl=.7,em=.15+.8*tap)); return L,pk,tt
 def rf_b(t,e):
-    w=e.w("phy2:tap")-.02; a=math.exp(-((t-w)/.10)**2)+math.exp(-((t-w-1.6)/.10)**2); st=e.on(t,"phy2:stretches",.15)*(1-e.on(t,"phy2:second",.4)); L,pk,tt=rleg(t,0.,0,min(1,a)); m=(pk+tt)/2; L+=hammer(m+v(.105+.09*(1-a),.02+.07*(1-a),0),Rz(-1.57+.9*(1-a)+3.14159*0)@Rz(0),1.05)
+    w=e.w("phy2:tap")-.02; a=math.exp(-((t-w)/.10)**2)+math.exp(-((t-w-1.6)/.10)**2); st=e.on(t,"phy2:stretches",.15)*(1-e.on(t,"phy2:second",.4)); L,pk,tt=rleg(t,0.,0,min(1,a)); m=(pk+tt)/2; th=.35-1.0*(1-a); R_=Rz(th); L+=hammer(m+v(.072+.13*(1-a),.0+.05*(1-a),0)-R_@v(0,.121,0),R_,1.05)
     if st>0: L+=[arrow3((-.10,.16,0),(.02,.15,0),.011,(1.,.85,.1),em=.8),arrow3((-.22,.16,0),(-.34,.15,0),.011,(1.,.85,.1),em=.8)] if st>.3 else []
     return studio(t,L,(.05,.13,.27),cx=-.06+.12*math.sin(t*.7),cy=.02,cz=1.62,ax=-.05,ay=-.06,fov=2.45)
 SPN=[v(-.46,.02+.055*i,0)+v(-.02*math.sin(i*.45),0,0) for i in range(12)]
