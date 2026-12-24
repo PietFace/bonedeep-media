@@ -1,5 +1,5 @@
 """3D episode runner: python3 film.py <id> sheet out.jpg t.. | run a b out | all"""
-import sys,math,json,os,subprocess,wave,numpy as np,cv2,cairo
+import sys,math,json,os,re,subprocess,wave,numpy as np,cv2,cairo
 sys.path[:0]=["/home/claude/v2/d3","/home/claude/v2/jan","/home/claude/v2/mascot","/home/claude/v2"]
 import rr; from ana import *
 W,H,FPS=1080,1920,30; BASE="/home/claude/v2/jan/ep"; OUT="/home/claude/v2/d3/out"
@@ -16,6 +16,13 @@ def blink(t,o): x=(t+o)%2.9; return math.exp(-((x-.12)/.05)**2)
 def Lh(p): return dict(lx=p[0],ly=p[1],lz=p[2])
 def Rh(p): return dict(rx=p[0],ry=p[1],rz=p[2])
 LD,RD=(-.31,.62,.07),(.31,.62,.07)
+def seq(t,e,p0,*ks,d=.32):
+    """pose sequence: start pose, then (ref,pose) ... each blended in d seconds"""
+    p=p0
+    for r,q in ks: s=ss(t,(e.w(r) if isinstance(r,str) else r)-.05,(e.w(r) if isinstance(r,str) else r)-.05+d); p=tuple(a+(b-a)*s for a,b in zip(p,q)) if isinstance(q,tuple) else p+(q-p)*s
+    return p
+PT_=(-.34,.93,.38)
+def fit(w,h,x=0.,y=0.,t=0.,sw=.10,**k): cz=max(2.5*h,2.4*w); return {**dict(ax=x,ay=y+.04*cz,cx=x+sw*math.sin(t*.6)*cz,cy=y+.09*cz,cz=cz,fov=2.5),**k}
 YEL=(1,.82,.10); WH=(1,1,1); INK=(.05,.06,.10); LG=(.35,.95,.55); LR=(1,.33,.30); LB=(.45,.85,1.)
 class E:
     def __init__(s,id):
@@ -24,8 +31,8 @@ class E:
     def env(s,t): i=int(t*s.SR); q=s.a_[max(0,i-s.SR//45):i+s.SR//45]; return float(np.sqrt((q**2).mean())) if len(q) else 0.
     def w(s,ref):
         off=0.
-        for sg in "+-":
-            if sg in ref: ref,x=ref.split(sg); off=float(x)*(1 if sg=="+" else -1)
+        m_=re.match(r"^(.*?)([+-][0-9.]+)$",ref)
+        if m_: ref,off=m_[1],float(m_[2])
         if ref.endswith("$"): return s.S[ref[:-1]]["t1"]+off
         if ":" in ref:
             a,b=ref.split(":"); 
@@ -134,8 +141,10 @@ def frame(t,e,scale=1.):
     if zb>.004: im=zoomblur(im,zb)
     im=im*VG+GR[int(round(t*FPS))%4]; o=np.clip(im*255,0,255).astype(np.uint8); ov=overlay(t,e,sh,p); a=ov[...,3:].astype(np.uint16); return ((o.astype(np.uint16)*(255-a)+127)//255+ov[...,:3]).clip(0,255).astype(np.uint8)
 def load(id):
-    import k1,k2,k3,k4
-    e=E(id); e.m={**k1.M,**k2.M,**k3.M,**k4.M}[id]; e.shots=[((0. if i==0 else e.w(s[0]) if isinstance(s[0],str) else s[0]),*s[1:]) for i,s in enumerate(e.m["shots"])]; return e
+    import importlib; M={}
+    for n in range(1,13):
+        if os.path.exists(f'/home/claude/v2/d3/k{n}.py'): M.update(importlib.import_module(f'k{n}').M)
+    e=E(id); e.m=M[id]; e.shots=[((0. if i==0 else e.w(s[0]) if isinstance(s[0],str) else s[0]),*s[1:]) for i,s in enumerate(e.m["shots"])]; e.shots.sort(key=lambda s:s[0]); return e
 def mix(e):
     import common as C, duomix as D_, soundfile, shutil; D=f"{OUT}/{e.id}"; os.makedirs(D,exist_ok=True)
     for f in("vo.wav","timeline.json"): shutil.copy(e.D+"/"+f,D)
@@ -154,7 +163,11 @@ if __name__=="__main__":
     elif cmd=="all":
         mix(e); D=f"{OUT}/{e.id}"; n=int(e.TOT*FPS); K=8; cs=[(i,n*i//K,n*(i+1)//K) for i in range(K)]
         from concurrent.futures import ThreadPoolExecutor
-        def one(c): return subprocess.call([sys.executable,"film.py",e.id,"run",str(c[1]),str(c[2]),f"{D}/p{c[0]}.mp4"])
+        new=max(os.path.getmtime(q) for q in __import__('glob').glob('/home/claude/v2/d3/[khfar]*.py'))
+        def one(c):
+            o=f"{D}/p{c[0]}.mp4"
+            if os.path.exists(o) and os.path.getmtime(o)>new: return 0
+            return subprocess.call([sys.executable,"film.py",e.id,"run",str(c[1]),str(c[2]),f"{D}/p{c[0]}.mp4"])
         with ThreadPoolExecutor(2) as ex: assert all(r==0 for r in ex.map(one,cs))
         open(D+"/l.txt","w").write("".join(f"file p{i}.mp4\n" for i in range(K))); f=f"{OUT}/{e.ep['date']}-{e.id}-3d.mp4"
         subprocess.run(f"ffmpeg -y -v error -f concat -safe 0 -i {D}/l.txt -i {D}/mix.wav -map 0:v -map 1:a -c:v copy -c:a aac -b:a 192k -ar 48000 -af loudnorm=I=-14:TP=-1.5:LRA=11 -shortest -movflags +faststart {f}.tmp.mp4",shell=True,check=True); os.rename(f+".tmp.mp4",f); print("built",f,round(os.path.getsize(f)/1e6,1),"MB",flush=True)

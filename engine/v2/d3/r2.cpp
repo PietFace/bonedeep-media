@@ -1,3 +1,4 @@
+#include <cstdlib>
 // Packet (16 rays) signed-distance renderer for Bone Deep 3D
 #include <immintrin.h>
 #include <math.h>
@@ -55,15 +56,15 @@ IN float vmaxs(Hit&){return .30f;}
 IN void add2(Hit&h,Hit&k){I m=k.d<h.d;h.col.x=m?k.col.x:h.col.x;h.col.y=m?k.col.y:h.col.y;h.col.z=m?k.col.z:h.col.z;h.gl=m?k.gl:h.gl;h.ss=m?k.ss:h.ss;h.em=m?k.em:h.em;h.d=vmin(h.d,k.d);}
 static float P[NP]; static int SC;
 // ---------------------------------------------------------------- characters
-struct Ch{int on,phy;F3 pos;float sc;M3 R,H;F3 hc,sh[2],el[2],ha[2],hip[2],kn[2],ft[2];float open,wide,smile,brow,bang,blink;F3 look;float glow,point;F3 hd[2],hs[2],hn[2];M3 fp[2];F3 bc;float br;float lean,bend,hz,baby;F3 hp;M3 B;};
+struct Ch{int on,phy;F3 pos;float sc;M3 R,H;F3 hc,sh[2],el[2],ha[2],hip[2],kn[2],ft[2];float open,wide,smile,brow,bang,blink;F3 look;float glow,point;F3 hd[2],hs[2],hn[2];M3 fp[2];F3 bc;float br;float lean,bend,hz,baby,kid,suit;F3 hp;M3 B;};
 static Ch ch[3];
 static F3 ik(F3 a,F3&b,float l1,float l2,F3 hint){F3 d=b-a;float L=len(d),mx=(l1+l2)*.995f;if(L>mx){b=a+d*(mx/L);d=b-a;L=mx;}
  float x=(l1*l1-l2*l2+L*L)/(2*L),h=sqrtf(fmaxf(l1*l1-x*x,0));F3 n=d*(1/L);F3 u=nrm(hint-n*dot(hint,n));return a+n*x+u*h;}
 static void setch(int i){Ch&c=ch[i];const float*q=P+(i==2?C2_on:i?C1_on:C0_on);
 #define Q(n) q[C0_##n-C0_on]
- c.on=Q(on)>.5f;c.phy=i==1;c.baby=i==2;c.bend=Q(bend);c.hz=Q(hz);if(!c.on)return;c.pos={Q(x),Q(y),Q(z)};c.sc=Q(sc)*(i==1?1.08f:1.f);c.lean=Q(lean);c.R=mm(rZ(Q(roll)),mm(rX(Q(lean)),rY(Q(yaw))));
+ c.on=Q(on)>.5f;c.phy=i==1;c.kid=Q(kid);c.suit=Q(suit);c.baby=i==2&&c.kid<.5f;c.bend=Q(bend);c.hz=Q(hz);if(!c.on)return;c.pos={Q(x),Q(y),Q(z)};c.sc=Q(sc)*(i==1?1.08f:1.f);c.lean=Q(lean);c.R=mm(rZ(Q(roll)),mm(rX(Q(lean)),rY(Q(yaw))));
  c.H=mm(rZ(Q(hroll)),mm(rX(Q(hpitch)),rY(Q(hyaw))));c.hp={0,.60f+Q(bob),Q(hz)};c.B=rX(c.bend);auto TB=[&](F3 v){return tmul(c.B,v-F3{0,.60f,0})+c.hp;};c.hc=TB({0,1.40f,.02f});c.H=mm(c.H,rX(c.bend*(1-Q(hup))));
- for(int s=0;s<2;s++){float g=s?1:-1;c.sh[s]=TB({g*.205f,1.00f,0});c.ha[s]=s?F3{Q(rx),Q(ry),Q(rz)}:F3{Q(lx),Q(ly),Q(lz)};c.el[s]=ik(c.sh[s],c.ha[s],.235f,.235f,{g*.8f,-.5f,-.5f});
+ for(int s=0;s<2;s++){float g=s?1:-1;c.sh[s]=TB({g*.205f,1.00f,0});c.ha[s]=s?F3{Q(rx),Q(ry),Q(rz)}:F3{Q(lx),Q(ly),Q(lz)};c.el[s]=ik(c.sh[s],c.ha[s],.235f,.235f,{g*.8f,s?Q(reh):Q(leh),-.5f});
   c.hip[s]={g*.095f,.56f+Q(bob),Q(hz)};c.ft[s]=s?F3{g*.12f+Q(frx),Q(fry),Q(frz)}:F3{g*.12f+Q(flx),Q(fly),Q(flz)};c.ft[s].y+=.075f;c.kn[s]=ik(c.hip[s],c.ft[s],.26f,.26f,{g*(.1f+Q(kout)),0,1});c.fp[s]=rX(s?Q(frp):Q(flp));
   F3 d=nrm(c.ha[s]-c.el[s]);F3 n=nrm(cross(d,{0,.3f,1}));if(n.x*g<0&&0)n=n*-1;c.hd[s]=d;c.hs[s]=n;c.hn[s]=cross(n,d);}
  c.open=Q(open);c.wide=Q(wide);c.smile=Q(smile);c.brow=Q(brow);c.bang=Q(bang);c.blink=Q(blink);c.look=nrm({Q(lkx),Q(lky),1});c.glow=Q(glow);c.point=Q(point);{F3 pp[9]={c.hc,c.hp,c.ha[0],c.ha[1],c.el[0],c.el[1],c.ft[0],c.ft[1],{0,.3f,0}};const float rr_[9]={.50f,.42f,.20f,.20f,.13f,.13f,.25f,.25f,.42f};F3 lo=pp[0],hi=pp[0];for(int z=0;z<9;z++){float g=rr_[z];lo={fminf(lo.x,pp[z].x-g),fminf(lo.y,pp[z].y-g),fminf(lo.z,pp[z].z-g)};hi={fmaxf(hi.x,pp[z].x+g),fmaxf(hi.y,pp[z].y+g),fmaxf(hi.z,pp[z].z+g)};}c.bc=(lo+hi)*.5f;c.br=0;for(int z=0;z<9;z++)c.br=fmaxf(c.br,len(pp[z]-c.bc)+rr_[z]);}
@@ -108,7 +109,7 @@ template<bool C> IN void headf(Hit&h,V3 p,const Ch&c){
  if(c.baby){V hh=vmin(cap(p,{0,.33f,.03f},{.03f,.40f,.05f},.035f,.012f),cap(p,{-.03f,.33f,.02f},{-.06f,.385f,.05f},.03f,.010f));add<C>(h,hh*.8f,C3(.35f,.18f,.07f),.3f);}
  else if(!c.phy){V hh=ell(p,{0,.055f,-.025f},{.325f,.335f,.318f});V cut=.165f-p.y+(p.z-.12f)*.0f+vmax(p.z,-.05f)*.25f-(vabs(p.x)*.10f);V sb=-.05f-p.y+vmax(p.z+.02f,0.f)*4.f;cut=vmin(cut,sb);hh=smax(hh,cut,.04f);
   hh=smin(hh,ell(p,{-.10f,.245f,.215f},{.13f,.075f,.085f}),.03f);hh=smin(hh,ell(p,{.06f,.262f,.215f},{.12f,.075f,.085f}),.03f);hh=smin(hh,ell(p,{.185f,.215f,.155f},{.085f,.085f,.10f}),.03f);hh=smin(hh,ell(p,{-.215f,.19f,.13f},{.07f,.085f,.10f}),.03f);
-  hh=smin(hh,cap(p,{.02f,.36f,-.04f},{.07f,.435f,-.02f},.05f,.012f),.05f);hh=smin(hh,cap(p,{-.05f,.36f,-.06f},{-.07f,.42f,-.06f},.045f,.012f),.05f);add<C>(h,(hh+gr)*.8f,hair,.35f);}
+  hh=smin(hh,cap(p,{.02f,.36f,-.04f},{.07f,.435f,-.02f},.05f,.012f),.05f);hh=smin(hh,cap(p,{-.05f,.36f,-.06f},{-.07f,.42f,-.06f},.045f,.012f),.05f);if(c.kid>.5f){hh=smin(hh,ell(a,{.36f,.12f,-.06f},{.095f,.13f,.095f}),.03f);hh=smin(hh,ell(a,{.40f,-.02f,-.05f},{.06f,.12f,.06f}),.05f);add<C>(h,sph(a,{.315f,.15f,-.05f},.035f),C3(.95f,.30f,.55f),.4f);}add<C>(h,(hh+gr)*.8f,c.kid>.5f?C3(.42f,.20f,.06f):hair,.35f);}
  else{V hh=ell(p,{0,.06f,-.03f},{.318f,.325f,.312f});V cut=.175f-p.y+vmax(p.z,-.05f)*.22f;V sb=-.03f-p.y+vmax(p.z+.02f,0.f)*4.f;cut=vmin(cut,sb);hh=smax(hh,cut,.04f);
   V3 k={p.x*.96f+p.y*.26f,p.y*.96f-p.x*.26f,p.z};hh=smin(hh,ell(k,{.07f,.315f,.11f},{.22f,.095f,.17f}),.05f);hh=smin(hh,ell(k,{.18f,.30f,.05f},{.14f,.09f,.17f}),.04f);hh=smin(hh,ell(k,{-.10f,.31f,.05f},{.13f,.07f,.18f}),.04f);
   V g2=vsin(p.z*46.f+p.x*14.f+vsin(p.x*12.f)*1.4f)*.006f+vsin(p.z*24.f-p.x*22.f)*.004f;add<C>(h,(hh+g2)*.8f,mix(hair,C3(.72f,.50f,.24f),sst(.18f,.42f,p.y+g2*18.f)),.35f);}
@@ -119,7 +120,7 @@ template<bool C> IN void charf(Hit&h,V3 w,const Ch&c){
  if(!any(b*c.sc,vmaxs(h))){h.d=vmin(h.d,b*c.sc);return;}
  Hit k;k.d=S(1e3f);if(C){k.col=C3(0,0,0);k.gl=k.ss=k.em=S(0);}
  V3 hp=mul(c.H,p-c.hc);V hb=len(p-c.hc)-.50f;if(any(hb,.06f))headf<C>(k,hp,c);else k.d=vmin(k.d,hb);
- V3 skin=c.phy?C3(.86f,.56f,.40f):C3(.93f,.62f,.45f);V3 cl=c.baby?skin:c.phy?C3(.030f,.055f,.20f):C3(.02f,.36f,.42f),pant=c.phy?C3(.025f,.045f,.16f):C3(.07f,.09f,.20f);
+ V3 skin=c.phy?C3(.86f,.56f,.40f):C3(.93f,.62f,.45f);V3 cl=c.baby?skin:c.suit>.5f?C3(.90f,.92f,.95f):c.kid>.5f?C3(.85f,.16f,.42f):c.phy?C3(.030f,.055f,.20f):C3(.02f,.36f,.42f),pant=c.suit>.5f?C3(.86f,.88f,.92f):c.phy?C3(.025f,.045f,.16f):C3(.07f,.09f,.20f);
  V3 pt=mul(c.B,p-c.hp)+F3{0,.60f,0};const float bo=0;
  // torso
  V tb=vmin(cap(pt,{0,.58f,0},{0,1.02f,0},.25f,.25f),vmin(cap(p,c.sh[0],c.el[0],.10f,.10f),cap(p,c.sh[1],c.el[1],.10f,.10f)));
@@ -143,7 +144,7 @@ template<bool C> IN void charf(Hit&h,V3 w,const Ch&c){
   for(int f=0;f<4;f++){float a=(f-1.5f)*.026f;float L=(f==1||f==2)?.072f:.058f;bool idx=s==ps&&f==0;float cc=.35f;if(cu>0)cc=idx?0:1;
    F3 b0=o+d*.080f+n*a;F3 b1=b0+d*(L*(1-cc*.8f)*(idx&&cu>0?1.35f:1.f))+n*(a*.25f)+u*(-cc*.05f);ar=smin(ar,cap(p,b0,b1,.0185f,.0165f),.010f);}
   F3 th=o+d*.03f+n*-.045f;ar=smin(ar,cap(p,th,th+d*.045f+n*-.034f,.020f,.017f),.018f);
-  add<C>(k,ar,skin,.2f,.7f);}
+  add<C>(k,ar,c.suit>.5f?C3(.90f,.92f,.95f):skin,.2f,c.suit>.5f?.1f:.7f);}
   V lb=vmin(cap(p,c.hip[s],c.kn[s],.10f,.09f),cap(p,c.kn[s],c.ft[s],.09f,.23f));if(!any(lb,.06f)){k.d=vmin(k.d,lb);continue;}
   V lg=smin(cap(p,c.hip[s],c.kn[s],.088f,.070f),cap(p,c.kn[s],c.ft[s]+F3{0,.0f,0},.070f,.058f),.03f);add<C>(k,lg,c.baby?skin:pant,.08f,c.baby?.7f:0.f);
   V3 fp=mul(c.fp[s],p-c.ft[s]);V sh=vmax(ell(fp,{0,-.02f,.055f},{.074f,.070f,.135f}),-.062f-fp.y);if(c.baby||P[bare]>.5f+s&&!c.phy){V tq=ell(fp,{0,-.022f,.05f},{.062f,.048f,.125f});for(int z=0;z<5;z++)tq=smin(tq,sph(fp,{(s?1.f:-1.f)*(-.036f+.020f*z),-.036f,.168f-.008f*z*z*.6f},z?.0165f:.024f),.012f);add<C>(k,tq,skin,.2f,.7f);continue;}V so=vmax(ell(fp,{0,-.045f,.055f},{.082f,.05f,.145f}),vabs(fp.y+.060f)-.014f);
@@ -306,6 +307,7 @@ static void shade(V px,V py,V3&col,V&dep,V&idk,V t0,V g0){
 }
 IN void satu(V3&c){V l=c.x*.3f+c.y*.6f+c.z*.1f;c=C3(0,0,0)+V3{l,l,l}+(c-V3{l,l,l})*(SC==1?1.05f:1.22f);c.x=vmax(c.x,0.f);c.y=vmax(c.y,0.f);c.z=vmax(c.z,0.f);}
 IN V tm(V x){x=x*P[expo];return sat((x*(2.51f*x+.03f))/(x*(2.43f*x+.59f)+.14f));}
+static float AAT=getenv("AAT")?atof(getenv("AAT")):.16f;
 extern "C" void render(const float*gl,int ng,const float*pl,const float*par,int w,int hh,float*out,float*depth,int aa){
  memcpy(P,par,sizeof P);SC=(int)P[scene];ro={P[cx],P[cy],P[cz]};F3 ta={P[ax],P[ay],P[az]};cf=nrm(ta-ro);cr=nrm(cross(cf,{sinf(P[croll]),cosf(P[croll]),0}));cu=cross(cr,cf);foc=P[fov];
  L=SC==1?nrm({-.55f,.75f,.75f}):SC==3?nrm({-.55f,.62f,.45f}):nrm({-.55f,.80f,.70f});tmax=SC==3?140.f:SC==2?40.f:SC==1?11.f:SC==5?30.f:14.f;fogd=SC==3?.0085f:SC==2?.016f:SC==1?.13f:SC==4?.075f:SC==5?.035f:.0f;
@@ -320,9 +322,12 @@ extern "C" void render(const float*gl,int ng,const float*pl,const float*par,int 
  const int TS=16;int TW=(w+TS-1)/TS,TH=(hh+TS-1)/TS;std::vector<float> T0(TW*TH+16),G0(TW*TH+16);{float cr0=inv*(TS*.5f+1.f)*1.4143f/foc;for(int o=0;o<TW*TH;o+=16){V x,y;for(int i=0;i<16;i++){int q=o+i<TW*TH?o+i:TW*TH-1;x[i]=((q%TW)*TS+TS*.5f-w*.5f)*inv;y[i]=-((q/TW)*TS+TS*.5f-hh*.5f)*inv;}V3 rd=nrm(V3{cr.x*x+cu.x*y+cf.x*foc,cr.y*x+cu.y*y+cf.y*foc,cr.z*x+cu.z*y+cf.z*foc});
    for(int ps=0;ps<(NGH?2:1);ps++){V t=S(.05f);I lv=t<9e9f;for(int i=0;i<90;i++){V3 p={ro.x+rd.x*t,ro.y+rd.y*t,ro.z+rd.z*t};V d;if(ps){Hit g;g.d=S(1e3f);listf<false>(g,p,1);d=g.d;}else d=mapd(p);V st=(d-t*cr0)/(1.f+cr0);lv=lv&(st>.004f)&(t<tmax);t=lv?t+st:t;if(!_mm512_movepi32_mask((__m512i)lv))break;}for(int i=0;i<16;i++)(ps?G0:T0)[o+i]=t[i]>=tmax?tmax+1.f:t[i]*(ps?1.f:.999f);}}
   if(!NGH)std::fill(G0.begin(),G0.end(),tmax+1.f);}
- for(int by=0;by<H4;by++)for(int bx=0;bx<W4;bx++){V x,y;for(int i=0;i<16;i++){x[i]=((bx*4+(i&3))+.5f-w*.5f)*inv;y[i]=-((by*4+(i>>2))+.5f-hh*.5f)*inv;}int tq=(by*4/TS)*TW+bx*4/TS;V3 c;V d,k;shade(x,y,c,d,k,S(T0[tq]),S(G0[tq]));satu(c);c.x=tm(c.x);c.y=tm(c.y);c.z=tm(c.z);
+ std::vector<char> FT(TW*TH,0);if(P[aafar]>0&&w%8==0&&hh%8==0)for(int i=0;i<TW*TH;i++)FT[i]=T0[i]>P[aafar]&&G0[i]>tmax;
+ for(int by=0;by<hh/8;by++)for(int bx=0;bx<w/8;bx++){int tq=(by*8/TS)*TW+bx*8/TS;if(!FT[tq])continue;V x,y;for(int i=0;i<16;i++){x[i]=((bx*8+(i&3)*2)+1.f-w*.5f)*inv;y[i]=-((by*8+(i>>2)*2)+1.f-hh*.5f)*inv;}V3 c;V d,k;shade(x,y,c,d,k,S(T0[tq]),S(G0[tq]));satu(c);c.x=tm(c.x);c.y=tm(c.y);c.z=tm(c.z);
+  for(int i=0;i<16;i++)for(int q=0;q<4;q++){int o=(by*8+(i>>2)*2+(q>>1))*w+bx*8+(i&3)*2+(q&1);out[o*3]=c.x[i];out[o*3+1]=c.y[i];out[o*3+2]=c.z[i];depth[o]=d[i];id[o]=k[i];}}
+ for(int by=0;by<H4;by++)for(int bx=0;bx<W4;bx++){if(FT[(by*4/TS)*TW+bx*4/TS])continue;V x,y;for(int i=0;i<16;i++){x[i]=((bx*4+(i&3))+.5f-w*.5f)*inv;y[i]=-((by*4+(i>>2))+.5f-hh*.5f)*inv;}int tq=(by*4/TS)*TW+bx*4/TS;V3 c;V d,k;shade(x,y,c,d,k,S(T0[tq]),S(G0[tq]));satu(c);c.x=tm(c.x);c.y=tm(c.y);c.z=tm(c.z);
   for(int i=0;i<16;i++){int X=bx*4+(i&3),Y=by*4+(i>>2);if(X>=w||Y>=hh)continue;int o=Y*w+X;out[o*3]=c.x[i];out[o*3+1]=c.y[i];out[o*3+2]=c.z[i];depth[o]=d[i];id[o]=k[i];}}
- if(aa){std::vector<int> E;for(int y=1;y<hh-1;y++)for(int x=1;x<w-1;x++){int o=y*w+x;if(P[aafar]>0&&depth[o]>P[aafar])continue;float m=0,lum=out[o*3]+out[o*3+1]*2+out[o*3+2]*.6f;const int nb[4]={1,-1,w,-w};for(int k=0;k<4;k++){int q=o+nb[k];m=fmaxf(m,fabsf(lum-(out[q*3]+out[q*3+1]*2+out[q*3+2]*.6f)));}if(m>.16f)E.push_back(o);}
+ if(aa){std::vector<int> E;for(int y=1;y<hh-1;y++)for(int x=1;x<w-1;x++){int o=y*w+x;if(P[aafar]>0&&depth[o]>P[aafar])continue;float m=0,lum=out[o*3]+out[o*3+1]*2+out[o*3+2]*.6f;const int nb[4]={1,-1,w,-w};for(int k=0;k<4;k++){int q=o+nb[k];m=fmaxf(m,fabsf(lum-(out[q*3]+out[q*3+1]*2+out[q*3+2]*.6f)));}if(m>AAT)E.push_back(o);}
   const float jx[4]={-.375f,.125f,.375f,-.125f},jy[4]={-.125f,-.375f,.125f,.375f};std::vector<float> ac(E.size()*3,0.f);
   for(size_t s=0;s<E.size();s+=4){V x=S(0),y=S(0);for(int i=0;i<16;i++){size_t j=s+(i>>2);if(j>=E.size())j=E.size()-1;int o=E[j];x[i]=((o%w)+.5f+jx[i&3]-w*.5f)*inv;y[i]=-((o/w)+.5f+jy[i&3]-hh*.5f)*inv;}V tt,gg;for(int i=0;i<16;i++){size_t j=s+(i>>2);if(j>=E.size())j=E.size()-1;int o=E[j],q=(o/w/TS)*TW+(o%w)/TS;tt[i]=T0[q];gg[i]=G0[q];}V3 c;V d,k;shade(x,y,c,d,k,tt,gg);satu(c);c.x=tm(c.x);c.y=tm(c.y);c.z=tm(c.z);for(int i=0;i<16;i++){size_t j=s+(i>>2);if(j<E.size()){ac[j*3]+=c.x[i]*.25f;ac[j*3+1]+=c.y[i]*.25f;ac[j*3+2]+=c.z[i]*.25f;}}}
   for(size_t j=0;j<E.size();j++)for(int k=0;k<3;k++)out[E[j]*3+k]=ac[j*3+k];}
